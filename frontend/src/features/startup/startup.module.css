@@ -1,0 +1,96 @@
+.pageWrap {
+  padding: var(--space-6) var(--space-6) var(--space-12);
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.intro h1 {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+}
+
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cardHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.cardHead h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: var(--text-lg);
+}
+
+.inlineForm {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  max-width: 520px;
+}
+
+.rosterAssignGrid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.selectControls {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.memberRow,
+.logRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+.memberRow:last-child,
+.logRow:last-child {
+  border-bottom: none;
+}
+
+@media (max-width: 780px) {
+  .rosterAssignGrid {
+    grid-template-columns: 1fr;
+  }
+  .pageWrap {
+    padding: var(--space-4) var(--space-3) var(--space-8);
+  }
+}

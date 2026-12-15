@@ -1,0 +1,79 @@
+.pageWrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4) 0 var(--space-10);
+}
+
+.layoutGrid {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.challengeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.challengeItem {
+  width: 100%;
+  text-align: left;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  cursor: pointer;
+}
+
+.challengeItemActive,
+.challengeItem:hover {
+  border-color: var(--border-accent);
+  background: var(--accent-primary-subtle);
+  color: var(--text-primary);
+}
+
+.workspacePanel {
+  background: var(--surface-1);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.editorBox {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  min-height: 260px;
+}
+
+.criteriaList {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.actionBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .layoutGrid {
+    grid-template-columns: 1fr;
+  }
+}

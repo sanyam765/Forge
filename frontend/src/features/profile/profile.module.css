@@ -1,0 +1,85 @@
+.pageWrap {
+  padding: var(--space-6) var(--space-6) var(--space-12);
+  max-width: 900px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.intro h1 {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  margin: 0.35rem 0;
+}
+
+.intro p {
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cardTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--text-lg);
+}
+
+.formStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.pillRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tagInputRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.suggestionBtn {
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.suggestionBtn:hover {
+  border-color: var(--border-accent);
+  color: var(--accent-primary);
+}
+
+@media (max-width: 680px) {
+  .row2 {
+    grid-template-columns: 1fr;
+  }
+  .pageWrap {
+    padding: var(--space-4) var(--space-3) var(--space-8);
+  }
+  .card {
+    padding: var(--space-4);
+  }
+}

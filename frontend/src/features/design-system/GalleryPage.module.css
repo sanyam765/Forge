@@ -1,0 +1,152 @@
+.galleryPage {
+  padding: var(--space-8) var(--space-6) var(--space-16);
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header h1 {
+  font-size: var(--text-2xl);
+  margin: 0.25rem 0;
+}
+
+.header p {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  max-width: 60ch;
+}
+
+.themeSwitcher {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionHead {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.sectionHead h2 {
+  font-size: var(--text-lg);
+}
+
+.sectionHead p {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.swatchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: var(--space-3);
+}
+
+.swatch {
+  background: var(--surface-1);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.swatchChip {
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
+}
+
+.chipCanvas {
+  background: var(--bg-canvas);
+}
+
+.chipSubtle {
+  background: var(--bg-subtle);
+}
+
+.chipSurface1 {
+  background: var(--surface-1);
+}
+
+.chipSurface2 {
+  background: var(--surface-2);
+}
+
+.chipSurface3 {
+  background: var(--surface-3);
+}
+
+.chipAccent {
+  background: var(--accent-primary);
+}
+
+.chipSuccess {
+  background: var(--status-success);
+}
+
+.chipWarning {
+  background: var(--status-warning);
+}
+
+.chipDanger {
+  background: var(--status-danger);
+}
+
+.swatchMeta strong {
+  display: block;
+  font-size: var(--text-xs);
+}
+
+.swatchMeta code {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+@media (max-width: 720px) {
+  .galleryPage {
+    padding: var(--space-5) var(--space-4) var(--space-12);
+  }
+  .grid2 {
+    grid-template-columns: 1fr;
+  }
+}

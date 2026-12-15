@@ -4,7 +4,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "test": "node verify-v3.js",
+    "test:personas": "node verify-personas.js",
+    "test:security": "node --test tests/phase1-security.test.js",
+    "test:identity": "node --test tests/phase2-identity.test.js",
+    "test:proof": "node --test tests/phase3-proof-engine.test.js",
+    "test:workflow": "node --test tests/phase4-workflow.test.js",
+    "test:hiring": "node --test tests/phase5-hiring.test.js",
+    "test:e2e": "node --test tests/phase7-e2e.test.js",
+    "test:all": "node --test --test-concurrency=1 tests/phase*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -18,6 +28,12 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.5",
-    "nodemon": "^3.1.14"
+    "nodemailer": "^10.6.5",
+    "nodemon": "^3.1.14",
+    "socket.io": "^4.8.4",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }
