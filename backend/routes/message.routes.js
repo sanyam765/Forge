@@ -1,7 +1,6 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware } = require("../middleware/auth.middleware");
-const { sensitiveWriteLimiter } = require("../middleware/rateLimit.middleware");
 const { validateObjectIdParams, validateBody } = require("../middleware/validate.middleware");
 const {
   getProjectMessages,
@@ -18,7 +17,6 @@ router.use(authMiddleware);
 router.get("/project/:projectId", validateObjectIdParams("projectId"), getProjectMessages);
 router.post(
   "/project/:projectId",
-  sensitiveWriteLimiter,
   validateObjectIdParams("projectId"),
   sendMessageSchema,
   sendProjectMessage

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ArrowRight,
-  Check,
   CheckCircle2,
   Clock,
   Code2,
@@ -15,14 +14,12 @@ import {
   Trash2,
   UserMinus,
   Users,
-  X,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../app/providers/AuthProvider';
 import {
   applicationsApi,
-  citizenApi,
   projectsApi,
   reportsApi,
   teamsApi,
@@ -56,32 +53,9 @@ export default function ProjectDetailPage() {
     relevantSkills: [],
     portfolioUrl: '',
     message: '',
-    screeningAnswers: {},
   });
-  const [qualification, setQualification] = useState(null);
   const [applying, setApplying] = useState(false);
   const [applyError, setApplyError] = useState('');
-
-  const hasProjectGate = Boolean(
-    project?.organization ||
-      project?.hiringGate?.minProofScore ||
-      project?.hiringGate?.minApprovedTasks ||
-      project?.hiringGate?.requirePortfolio ||
-      project?.hiringGate?.screeningQuestions?.length
-  );
-
-  useEffect(() => {
-    if (!currentUser?._id || !id || !hasProjectGate) return;
-    citizenApi
-      .checkQualification(id, {
-        experienceLevel: applyForm.experienceLevel,
-        portfolioUrl: applyForm.portfolioUrl,
-      })
-      .then((res) => {
-        if (res?.success) setQualification(res);
-      })
-      .catch(() => {});
-  }, [currentUser?._id, id, hasProjectGate, applyForm.experienceLevel, applyForm.portfolioUrl]);
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportForm, setReportForm] = useState({
@@ -143,12 +117,6 @@ export default function ProjectDetailPage() {
     try {
       setApplying(true);
       setApplyError('');
-      const screeningQuestions = project.hiringGate?.screeningQuestions || [];
-      const screeningAnswers = screeningQuestions.map((q, idx) => ({
-        question: q,
-        answer: (applyForm.screeningAnswers[idx] || '').trim(),
-      }));
-
       const res = await applicationsApi.apply({
         projectId: id,
         requestedRole: applyForm.requestedRole || 'Contributor',
@@ -157,7 +125,6 @@ export default function ProjectDetailPage() {
         relevantSkills: applyForm.relevantSkills,
         portfolioUrl: applyForm.portfolioUrl.trim(),
         message: applyForm.message.trim(),
-        screeningAnswers,
       });
       if (res.success) {
         pushToast('Application sent to the project lead!', 'success');
@@ -403,77 +370,6 @@ export default function ProjectDetailPage() {
                     : `${spotsLeft} open seat${spotsLeft === 1 ? '' : 's'} remaining on this team.`}
                 </p>
 
-                {hasProjectGate && qualification && (
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.35rem',
-                      padding: '0.65rem',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'var(--bg-subtle)',
-                      border: '1px solid var(--border-subtle)',
-                      fontSize: '0.78rem',
-                    }}
-                  >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong>Startup Qualification Check</strong>
-                      <Badge
-                        variant={
-                          qualification.qualificationStatus === 'QUALIFIED'
-                            ? 'success'
-                            : qualification.qualificationStatus === 'NEEDS_REVIEW'
-                            ? 'warning'
-                            : 'danger'
-                        }
-                      >
-                        {qualification.readinessScore}% Readiness
-                      </Badge>
-                    </div>
-                    {(qualification.gateChecks || [])
-                      .filter((g) => g.key !== 'screening')
-                      .map((g) => (
-                        <div key={g.key} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          {g.passed ? (
-                            <Check size={13} style={{ color: 'var(--status-success)' }} />
-                          ) : (
-                            <X size={13} style={{ color: 'var(--status-danger)' }} />
-                          )}
-                          <span>
-                            {g.label} (yours: {String(g.actual)})
-                          </span>
-                        </div>
-                      ))}
-                    {qualification.failedReasons?.length > 0 && (
-                      <div className="field-hint" style={{ color: 'var(--status-danger)', marginTop: '0.25rem' }}>
-                        Why not qualified yet: {qualification.failedReasons.join(' · ')}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {project.trialTerms?.scope && (
-                  <div
-                    style={{
-                      padding: '0.65rem',
-                      borderRadius: 'var(--radius-md)',
-                      background: 'var(--bg-subtle)',
-                      border: '1px solid var(--border-subtle)',
-                      fontSize: '0.78rem',
-                    }}
-                  >
-                    <strong>Trial Terms Before Acceptance</strong>
-                    <div className="field-hint">
-                      Duration: <strong>{project.trialTerms.durationDays || 7} days</strong> ·{' '}
-                      <strong>{project.trialTerms.compensationType || 'UNPAID'}</strong>
-                      {project.trialTerms.compensationAmount
-                        ? ` (${project.trialTerms.compensationAmount})`
-                        : ''}
-                    </div>
-                    <div className="field-hint">Scope: {project.trialTerms.scope}</div>
-                  </div>
-                )}
-
                 {!isFull && project.status === 'open' && (
                   <Button size="lg" block onClick={openApplyDialog}>
                     Apply to Join Team <ArrowRight size={16} />
@@ -631,8 +527,7 @@ export default function ProjectDetailPage() {
 
             <div className="field-group">
               <label htmlFor="apply-portfolio" className="field-label">
-                GitHub / Portfolio URL{' '}
-                {project.hiringGate?.requirePortfolio ? '(Required by Startup Gate)' : '(Optional)'}
+                GitHub / Portfolio URL (Optional)
               </label>
               <input
                 id="apply-portfolio"
@@ -641,36 +536,8 @@ export default function ProjectDetailPage() {
                 placeholder="https://github.com/username"
                 value={applyForm.portfolioUrl}
                 onChange={(e) => setApplyForm((p) => ({ ...p, portfolioUrl: e.target.value }))}
-                required={Boolean(project.hiringGate?.requirePortfolio)}
               />
             </div>
-
-            {project.hiringGate?.screeningQuestions?.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                <span className="field-label">Startup Screening Questions</span>
-                {project.hiringGate.screeningQuestions.map((q, idx) => (
-                  <div key={idx} className="field-group">
-                    <label htmlFor={`screen-q-${idx}`} className="field-hint" style={{ color: 'var(--text-primary)' }}>
-                      Q{idx + 1}: {q}
-                    </label>
-                    <textarea
-                      id={`screen-q-${idx}`}
-                      rows={2}
-                      className="field-textarea"
-                      placeholder="Concise, concrete answer..."
-                      value={applyForm.screeningAnswers[idx] || ''}
-                      onChange={(e) =>
-                        setApplyForm((p) => ({
-                          ...p,
-                          screeningAnswers: { ...p.screeningAnswers, [idx]: e.target.value },
-                        }))
-                      }
-                      required
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
 
             <div className="field-group">
               <label htmlFor="apply-msg" className="field-label">

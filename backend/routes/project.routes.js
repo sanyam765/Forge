@@ -1,7 +1,6 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware } = require("../middleware/auth.middleware");
-const { sensitiveWriteLimiter } = require("../middleware/rateLimit.middleware");
 const { validateObjectIdParams, validateBody } = require("../middleware/validate.middleware");
 const {
   createProject,
@@ -21,11 +20,6 @@ const projectCreateSchema = validateBody({
   maxTeamSize: { type: "number", integer: true, min: 2, max: 400 },
   projectType: { type: "string", trim: true, maxLength: 40 },
   deadline: { type: "date" },
-  githubRepoUrl: { type: "string", trim: true, maxLength: 300 },
-  organizationId: { type: "objectId" },
-  department: { type: "string", trim: true, maxLength: 80 },
-  scope: { type: "string", enum: ["public", "internal", "external"] },
-  hiringGateMinPoints: { type: "number", integer: true, min: 0, max: 100000 },
 });
 
 const projectUpdateSchema = validateBody({
@@ -43,8 +37,8 @@ const projectUpdateSchema = validateBody({
 router.get("/", getProjects);
 router.get("/user/my", authMiddleware, getMyProjects);
 router.get("/:id", validateObjectIdParams("id"), getProjectById);
-router.post("/", authMiddleware, sensitiveWriteLimiter, projectCreateSchema, createProject);
-router.put("/:id", authMiddleware, sensitiveWriteLimiter, validateObjectIdParams("id"), projectUpdateSchema, updateProject);
-router.delete("/:id", authMiddleware, sensitiveWriteLimiter, validateObjectIdParams("id"), deleteProject);
+router.post("/", authMiddleware, projectCreateSchema, createProject);
+router.put("/:id", authMiddleware, validateObjectIdParams("id"), projectUpdateSchema, updateProject);
+router.delete("/:id", authMiddleware, validateObjectIdParams("id"), deleteProject);
 
 module.exports = router;

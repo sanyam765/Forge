@@ -3,12 +3,9 @@ import {
   adminApi,
   applicationsApi,
   authApi,
-  challengesApi,
   citizenApi,
   leaderApi,
   projectsApi,
-  proofApi,
-  startupApi,
   teamsApi,
   workspaceApi,
 } from './client';
@@ -94,15 +91,6 @@ export function useProjectApplicationsQuery(projectId, enabled = true) {
   });
 }
 
-export function useStartupDashboardQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.startupDashboard,
-    queryFn: () => startupApi.getDashboard(),
-    enabled,
-    staleTime: 20_000,
-  });
-}
-
 export function useAdminStatsQuery(enabled = true) {
   return useQuery({
     queryKey: queryKeys.adminStats,
@@ -136,50 +124,5 @@ export function useLeaderOverviewQuery(enabled = true) {
     queryFn: () => leaderApi.getOverview(),
     enabled,
     staleTime: 15_000,
-  });
-}
-
-export function useHiringTemplatesQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.hiringTemplates,
-    queryFn: () => startupApi.getHiringTemplates(),
-    enabled,
-    staleTime: 120_000,
-  });
-}
-
-export function useTalentPoolQuery(filters = {}, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.talentPool(filters),
-    queryFn: () => startupApi.getTalentPool(filters),
-    enabled,
-    staleTime: 20_000,
-  });
-}
-
-export function useUserProofQuery(userId, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.userProof(userId),
-    queryFn: () => proofApi.getUserHistory(userId),
-    enabled: Boolean(userId) && enabled,
-    staleTime: 15_000,
-  });
-}
-
-export function useProofReceiptQuery(idOrCode, enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.proofReceipt(idOrCode),
-    queryFn: () => proofApi.getReceipt(idOrCode),
-    enabled: Boolean(idOrCode) && enabled,
-    staleTime: 15_000,
-  });
-}
-
-export function useStarterChallengesQuery(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.challenges,
-    queryFn: () => challengesApi.list(),
-    enabled,
-    staleTime: 60_000,
   });
 }

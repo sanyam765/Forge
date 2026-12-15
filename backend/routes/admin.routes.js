@@ -1,7 +1,6 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware, adminMiddleware } = require("../middleware/auth.middleware");
-const { sensitiveWriteLimiter } = require("../middleware/rateLimit.middleware");
 const { validateObjectIdParams, validateBody } = require("../middleware/validate.middleware");
 const {
   getAdminStats,
@@ -23,8 +22,8 @@ router.get("/stats", getAdminStats);
 router.get("/users", getAllUsers);
 router.get("/projects", getAllProjects);
 router.get("/reports", getAllReports);
-router.put("/reports/:id", sensitiveWriteLimiter, validateObjectIdParams("id"), updateReportSchema, updateReportStatus);
-router.delete("/users/:id", sensitiveWriteLimiter, validateObjectIdParams("id"), deleteUserByAdmin);
-router.delete("/projects/:id", sensitiveWriteLimiter, validateObjectIdParams("id"), deleteProjectByAdmin);
+router.put("/reports/:id", validateObjectIdParams("id"), updateReportSchema, updateReportStatus);
+router.delete("/users/:id", validateObjectIdParams("id"), deleteUserByAdmin);
+router.delete("/projects/:id", validateObjectIdParams("id"), deleteProjectByAdmin);
 
 module.exports = router;

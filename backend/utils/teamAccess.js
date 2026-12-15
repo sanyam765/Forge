@@ -2,7 +2,6 @@ const mongoose = require("mongoose");
 const Project = require("../models/project.model");
 const Team = require("../models/team.model");
 const Message = require("../models/message.model");
-const { OrgMembership } = require("../models/organization.model");
 const { can } = require("./rbac");
 
 function createError(message, statusCode) {
@@ -17,7 +16,7 @@ async function verifyProjectMemberAccess(projectId, user, requiredAction = "read
   }
 
   const [project, team] = await Promise.all([
-    Project.findById(projectId).select("title status creator maxTeamSize memberCount organization"),
+    Project.findById(projectId).select("title status creator maxTeamSize memberCount"),
     Team.findOne({ project: projectId }),
   ]);
 
@@ -25,19 +24,11 @@ async function verifyProjectMemberAccess(projectId, user, requiredAction = "read
     throw createError("Project not found.", 404);
   }
 
-  let orgMembership = null;
-  if (project.organization && user?._id) {
-    orgMembership = await OrgMembership.findOne({
-      organization: project.organization,
-      user: user._id,
-    });
+  if (!can(user, requiredAction, { project, team })) {
+    throw createError("Only authorized project members can access this workspace.", 403);
   }
 
-  if (!can(user, requiredAction, { project, team, orgMembership })) {
-    throw createError("Only authorized project or organization members can access this workspace.", 403);
-  }
-
-  return { project, team, orgMembership };
+  return { project, team };
 }
 
 async function createAndPopulateMessage(projectId, senderId, rawText, rawClientMsgId = null) {

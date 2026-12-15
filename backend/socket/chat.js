@@ -10,7 +10,10 @@ const {
 const { applyServerYjsUpdate, getEncodedYjsState } = require("../services/yjs.service");
 
 const ALLOWED_ORIGINS = [
-  process.env.CLIENT_URL,
+  ...(process.env.CLIENT_URL || "")
+    .split(",")
+    .map((u) => u.trim().replace(/\/$/, ""))
+    .filter(Boolean),
   "http://localhost:5173",
   "http://127.0.0.1:5173",
   "http://localhost:5174",
@@ -18,7 +21,7 @@ const ALLOWED_ORIGINS = [
   "http://localhost:5175",
   "http://127.0.0.1:5175",
   "http://localhost:4173",
-].filter(Boolean);
+];
 
 const ACCESS_CACHE_TTL_MS = 2000;
 const MAX_EDITOR_PAYLOAD_BYTES = 256 * 1024;

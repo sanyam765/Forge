@@ -1,10 +1,7 @@
-const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user.model");
-const Project = require("../models/project.model");
 const Team = require("../models/team.model");
-const { Organization, OrgMembership } = require("../models/organization.model");
-const { ScoreEvent, AuditLog, Notification } = require("../models/ledger.model");
+const { Notification } = require("../models/ledger.model");
 const getJwtSecret = require("../config/jwt");
 const {
   validatePasswordStrength,
@@ -25,14 +22,10 @@ const getMyProfile = async (req, res, next) => {
     }
     const caps = await getUserIdentityCapabilities(user);
     const userObj = user.toObject();
-    if (!caps.isLeadOrAdmin) {
-      delete userObj.reputation;
-    }
     res.json({
       success: true,
       user: {
         ...userObj,
-        organizations: caps.organizations,
         ledProjectsCount: caps.ledProjectsCount,
         teamProjectsCount: caps.teamProjectsCount,
         isLeadOrAdmin: caps.isLeadOrAdmin,
@@ -65,7 +58,6 @@ const updateMyProfile = async (req, res, next) => {
 
     const adminAccess = await isLeadOrAdmin(updatedUser);
     const safeUser = updatedUser.toObject();
-    if (!adminAccess) delete safeUser.reputation;
     safeUser.isLeadOrAdmin = adminAccess;
 
     emitToUsers(req, [req.user._id], "profile", {
@@ -173,28 +165,18 @@ const getUserById = async (req, res, next) => {
       return res.json({ success: true, user: userObj });
     }
 
-    const [scoreEvents, teams] = await Promise.all([
-      ScoreEvent.find({ user: user._id })
-        .populate("project", "title category")
-        .sort({ createdAt: -1 })
-        .limit(12),
-      Team.find({ "members.user": user._id }).populate("project", "title category status"),
-    ]);
-
-    const categoryTotals = scoreEvents.reduce((acc, ev) => {
-      acc[ev.category] = (acc[ev.category] || 0) + ev.points;
-      return acc;
-    }, {});
+    const teams = await Team.find({ "members.user": user._id }).populate(
+      "project",
+      "title category status"
+    );
 
     res.json({
       success: true,
       user: userObj,
-      proofOfWork: {
+      stats: {
         reputation: user.reputation || 0,
         projectsCount: teams.length,
         projects: teams.map((t) => t.project).filter(Boolean),
-        categoryTotals,
-        recentContributions: scoreEvents,
       },
     });
   } catch (error) {

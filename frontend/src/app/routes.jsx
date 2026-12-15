@@ -23,13 +23,9 @@ const ProjectApplicationsPage = lazy(() => import('../features/applications/Proj
 const WorkspaceController = lazy(() => import('../features/workspace/WorkspaceController'));
 const ProjectEditorPage = lazy(() => import('../features/editor/ProjectEditorPage'));
 const TeamChatPage = lazy(() => import('../features/chat/TeamChatPage'));
-const StartupPage = lazy(() => import('../features/startup/StartupPage'));
 const ProfilePage = lazy(() => import('../features/profile/ProfilePage'));
 const AdminPage = lazy(() => import('../features/admin/AdminPage'));
 const GalleryPage = lazy(() => import('../features/design-system/GalleryPage'));
-const ChallengesPage = lazy(() => import('../features/challenges/ChallengesPage'));
-const ProofReceiptPage = lazy(() => import('../features/proof/ProofReceiptPage'));
-const PublicProofProfilePage = lazy(() => import('../features/proof/PublicProofProfilePage'));
 
 function RouteFallback() {
   return (
@@ -86,9 +82,6 @@ export function AppRoutes() {
         <Route element={<AuthenticatedOrPublicShell />}>
           <Route path="/design-system" element={<GalleryPage />} />
           <Route path="/explore" element={<ExplorePage />} />
-          <Route path="/verify/:receiptCode" element={<ProofReceiptPage verificationMode />} />
-          <Route path="/verify/profile/:slug" element={<PublicProofProfilePage />} />
-          <Route path="/proof/:id" element={<ProofReceiptPage />} />
           <Route path="/projects/:id" element={<ProjectShellLayout />}>
             <Route index element={<Navigate to="overview" replace />} />
             <Route path="overview" element={<ProjectDetailPage />} />
@@ -182,22 +175,6 @@ export function AppRoutes() {
             element={
               <ProtectedRoute>
                 <MyApplicationsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/app/challenges"
-            element={
-              <ProtectedRoute>
-                <ChallengesPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/app/startup"
-            element={
-              <ProtectedRoute>
-                <StartupPage />
               </ProtectedRoute>
             }
           />

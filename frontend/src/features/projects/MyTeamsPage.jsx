@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   Code2,
   ExternalLink,
-  GraduationCap,
   MessageSquare,
   UserMinus,
   Users,
@@ -155,32 +154,11 @@ export default function MyTeamsPage() {
                               {m.role || 'Contributor'}
                               {u.college ? ` · ${u.college}` : ''}
                             </small>
-                            {viewerIsLead && !isLead && m.membershipStatus === 'TRIAL' && (
-                              <small style={{ color: 'var(--status-warning)' }}>
-                                7-Day Trial
-                                {m.trialEndsAt
-                                  ? ` (ends ${new Date(m.trialEndsAt).toLocaleDateString()})`
-                                  : ''}
-                              </small>
-                            )}
                           </div>
                         </div>
 
                         {viewerIsLead && !isLead && u._id && (
                           <div className={styles.recordActions}>
-                            {m.membershipStatus === 'TRIAL' && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={async () => {
-                                  await teamsApi.manageTrial(proj._id, u._id, 'confirm');
-                                  pushToast(`Confirmed ${u.name}.`, 'success');
-                                  queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
-                                }}
-                              >
-                                <GraduationCap size={12} /> Confirm
-                              </Button>
-                            )}
                             <Button
                               size="sm"
                               variant="ghost"

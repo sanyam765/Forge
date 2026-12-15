@@ -39,54 +39,9 @@ const projectSchema = new mongoose.Schema(
       default: 1,
       min: [1, "Member count must be at least 1"],
     },
-    accountType: {
-      type: String,
-      enum: ["individual", "startup"],
-      default: "individual",
-    },
-    hiringGate: {
-      presetKey: { type: String, trim: true, default: "custom" },
-      minProofScore: { type: Number, default: 0, min: 0, max: 10000 },
-      minApprovedTasks: { type: Number, default: 0, min: 0, max: 500 },
-      minExperienceLevel: {
-        type: String,
-        enum: ["Any", "Beginner", "Intermediate", "Advanced"],
-        default: "Any",
-      },
-      requirePortfolio: { type: Boolean, default: false },
-      strictMode: { type: Boolean, default: false },
-      allowedProofLevels: {
-        type: [String],
-        enum: ["PEER_REVIEWED", "MACHINE_CHECKED", "INDEPENDENTLY_VERIFIED"],
-        default: ["PEER_REVIEWED", "MACHINE_CHECKED", "INDEPENDENTLY_VERIFIED"],
-      },
-      screeningQuestions: { type: [String], default: [] },
-      evaluationRubric: { type: [String], default: [] },
-    },
-    trialTerms: {
-      scope: { type: String, trim: true, default: "Sprint deliverable & PR review" },
-      durationDays: { type: Number, default: 7, min: 1, max: 60 },
-      compensationType: { type: String, enum: ["PAID", "UNPAID"], default: "UNPAID" },
-      compensationAmount: { type: String, trim: true, default: "" },
-    },
-    organization: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Organization",
-      default: null,
-    },
-    department: {
-      type: String,
-      trim: true,
-      default: "General",
-    },
     chatSeq: {
       type: Number,
       default: 0,
-    },
-    githubRepoUrl: {
-      type: String,
-      trim: true,
-      default: "",
     },
     projectType: {
       type: String,

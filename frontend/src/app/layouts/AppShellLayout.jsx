@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Bell,
-  Building2,
   CheckCheck,
   Compass,
   FileCheck,
@@ -14,7 +13,6 @@ import {
   Plus,
   Search,
   Shield,
-  Terminal,
   User,
   UsersRound,
   X,
@@ -25,7 +23,6 @@ import { authApi } from '../../shared/api/client';
 import { useNotificationsQuery } from '../../shared/api/queries';
 import { queryKeys } from '../../shared/api/queryKeys';
 import { Button, CommandPalette, Dialog, DialogContent } from '../../shared/ui';
-import { hasOrganizationMembership } from '../../utils/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import styles from './layouts.module.css';
 
@@ -39,7 +36,6 @@ export function AppShellLayout() {
   const [cmdOpen, setCmdOpen] = useState(false);
 
   const isAdmin = user?.role === 'admin';
-  const hasOrg = hasOrganizationMembership(user);
   const { data: notifRes } = useNotificationsQuery(Boolean(user?._id));
   const notifications = notifRes?.notifications || [];
   const unreadCount = notifRes?.unreadCount || 0;
@@ -77,8 +73,6 @@ export function AppShellLayout() {
 
   const identitySubtitle = isAdmin
     ? 'PLATFORM ADMIN'
-    : hasOrg && user?.organizationName
-    ? `ORG · ${user.organizationName.toUpperCase()}`
     : (user?.ledProjectsCount || 0) > 0
     ? 'PROJECT LEAD & MEMBER'
     : 'FORGE MEMBER';
@@ -92,14 +86,12 @@ export function AppShellLayout() {
         { to: '/app/projects', label: 'Projects', icon: FolderKanban },
         { to: '/app/teams', label: 'Teams', icon: UsersRound },
         { to: '/app/applications', label: 'Applications', icon: FileCheck },
-        { to: '/app/challenges', label: 'Starter Challenges', icon: Terminal },
       ],
     },
     {
-      label: 'Organization & Identity',
+      label: 'Account',
       items: [
-        { to: '/app/startup', label: 'Organization', icon: Building2 },
-        { to: '/app/profile', label: 'Profile & Proof', icon: User },
+        { to: '/app/profile', label: 'Profile & Reputation', icon: User },
         ...(isAdmin ? [{ to: '/app/admin', label: 'Admin Console', icon: Shield }] : []),
       ],
     },
@@ -152,7 +144,7 @@ export function AppShellLayout() {
           <div className={styles.sidebarHeaderRow}>
             <Link to="/app/today" className={styles.brandLink} onClick={closeMobile}>
               <span className={styles.brandMark}>
-                {isAdmin ? <Shield size={17} /> : hasOrg ? <Building2 size={17} /> : <Hammer size={17} />}
+                {isAdmin ? <Shield size={17} /> : <Hammer size={17} />}
               </span>
               <span className={styles.sidebarBrandMeta}>
                 <strong>Forge</strong>

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
-  Building2,
   Compass,
   FileCheck,
   FolderKanban,
@@ -9,7 +8,6 @@ import {
   Plus,
   Search,
   Shield,
-  Terminal,
   User,
   UsersRound,
 } from 'lucide-react';
@@ -55,11 +53,9 @@ export function CommandPalette({ open, onOpenChange }) {
       { id: 'explore', label: 'Explore Open Roles', meta: 'Directory', to: '/explore', icon: Compass },
       { id: 'new-project', label: 'Create New Project', meta: 'Action', to: '/app/projects/new', icon: Plus },
       { id: 'projects', label: 'My Led Projects', meta: 'Projects', to: '/app/projects', icon: FolderKanban },
-      { id: 'teams', label: 'My Teams & Trials', meta: 'Teams', to: '/app/teams', icon: UsersRound },
-      { id: 'apps', label: 'My Applications & Offers', meta: 'Hiring', to: '/app/applications', icon: FileCheck },
-      { id: 'challenges', label: 'Starter Proof Challenges', meta: 'Earn Proof', to: '/app/challenges', icon: Terminal },
-      { id: 'org', label: 'Organization Console', meta: 'Org RBAC', to: '/app/startup', icon: Building2 },
-      { id: 'profile', label: 'Profile & Proof Ledger', meta: 'Identity', to: '/app/profile', icon: User },
+      { id: 'teams', label: 'My Teams', meta: 'Teams', to: '/app/teams', icon: UsersRound },
+      { id: 'apps', label: 'My Applications', meta: 'Apps', to: '/app/applications', icon: FileCheck },
+      { id: 'profile', label: 'Profile & Reputation', meta: 'Identity', to: '/app/profile', icon: User },
       ...(user?.role === 'admin'
         ? [{ id: 'admin', label: 'Platform Admin Console', meta: 'Governance', to: '/app/admin', icon: Shield }]
         : []),

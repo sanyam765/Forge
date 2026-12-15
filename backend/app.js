@@ -6,7 +6,6 @@ const mongoose = require("mongoose");
 const logger = require("./middleware/logger.middlware.js");
 const errorHandler = require("./middleware/error.middleware");
 const initChatSocket = require("./socket/chat");
-const { processOutboxBatch } = require("./utils/outbox");
 
 const authRoute = require("./routes/auth.routes.js");
 const userRoute = require("./routes/user.routes");
@@ -18,12 +17,8 @@ const adminRoute = require("./routes/admin.routes");
 const reportRoute = require("./routes/report.routes");
 const seedRoute = require("./routes/seed.routes");
 const workspaceRoute = require("./routes/workspace.routes");
-const startupRoute = require("./routes/startup.routes");
 const citizenRoute = require("./routes/citizen.routes");
 const leaderRoute = require("./routes/leader.routes");
-const proofRoute = require("./routes/proof.routes");
-const githubRoute = require("./routes/github.routes");
-const challengeRoute = require("./routes/challenge.routes");
 
 function createApp() {
   const app = express();
@@ -31,18 +26,23 @@ function createApp() {
   const io = initChatSocket(server);
   app.set("io", io);
 
+  const allowedOrigins = [
+    ...(process.env.CLIENT_URL || "")
+      .split(",")
+      .map((u) => u.trim().replace(/\/$/, ""))
+      .filter(Boolean),
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+    "http://localhost:5175",
+    "http://127.0.0.1:5175",
+    "http://localhost:4173",
+  ];
+
   app.use(
     cors({
-      origin: [
-        process.env.CLIENT_URL,
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5175",
-        "http://localhost:4173",
-      ].filter(Boolean),
+      origin: allowedOrigins,
       credentials: true,
     })
   );
@@ -84,23 +84,12 @@ function createApp() {
     app.use("/api/seed", seedRoute);
   }
   app.use("/api/workspace", workspaceRoute);
-  app.use("/api/startup", startupRoute);
   app.use("/api/citizen", citizenRoute);
   app.use("/api/leader", leaderRoute);
-  app.use("/api/proof", proofRoute);
-  app.use("/api/github", githubRoute);
-  app.use("/api/challenges", challengeRoute);
 
   app.use(errorHandler);
 
-  const outboxTimer = setInterval(() => {
-    if (mongoose.connection.readyState === 1) {
-      processOutboxBatch().catch(() => {});
-    }
-  }, 5000);
-  if (outboxTimer.unref) outboxTimer.unref();
-
-  return { app, server, io, outboxTimer };
+  return { app, server, io };
 }
 
 module.exports = { createApp };

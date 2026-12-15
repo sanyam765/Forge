@@ -2,23 +2,25 @@ const Task = require("../models/task.model");
 const FileNode = require("../models/fileNode.model");
 const { FileSnapshot } = require("../models/fileNode.model");
 const Project = require("../models/project.model");
-const { OrgMembership } = require("../models/organization.model");
-const { ActivityEvent, ScoreEvent } = require("../models/ledger.model");
+const { ActivityEvent } = require("../models/ledger.model");
 const { verifyProjectMemberAccess } = require("../utils/teamAccess");
 const { can } = require("../utils/rbac");
-const { enqueueOutbox, processOutboxBatch } = require("../utils/outbox");
-const { mintTaskProofReceipt } = require("../services/proof.service");
-const { parsePullRequestUrl, fetchGithubPrAndChecks } = require("../services/github.service");
 const { getEncodedYjsState } = require("../services/yjs.service");
 const User = require("../models/user.model");
-const { emitToUsers, emitToAdmin } = require("../utils/realtime");
+const { emitToUsers } = require("../utils/realtime");
 const { createAndEmitNotifications } = require("../utils/notifications");
 
+const DIFFICULTY_POINTS = {
+  easy: 5,
+  medium: 10,
+  hard: 20,
+};
+
 async function loadAuthz(projectId, user) {
-  const { project, team, orgMembership } = await verifyProjectMemberAccess(projectId, user, "read_workspace");
+  const { project, team } = await verifyProjectMemberAccess(projectId, user, "read_workspace");
   const memberIds = team ? team.members.map((m) => m.user) : [project.creator];
-  const isWorkspaceAdmin = can(user, "review_task", { project, team, orgMembership });
-  return { project, team, orgMembership, memberIds, isWorkspaceAdmin };
+  const isWorkspaceAdmin = can(user, "review_task", { project, team });
+  return { project, team, memberIds, isWorkspaceAdmin };
 }
 
 function notifyTeam(req, memberIds, scope, projectId, extra = {}) {
@@ -145,11 +147,11 @@ const getProjectTasks = async (req, res, next) => {
 const createTask = async (req, res, next) => {
   try {
     const { projectId } = req.params;
-    const { project, team, orgMembership, memberIds, isWorkspaceAdmin } = await loadAuthz(
+    const { project, team, memberIds, isWorkspaceAdmin } = await loadAuthz(
       projectId,
       req.user
     );
-    if (!can(req.user, "move_task", { project, team, orgMembership })) {
+    if (!can(req.user, "move_task", { project, team })) {
       const error = new Error("Your role cannot create or edit tasks.");
       error.statusCode = 403;
       return next(error);
@@ -242,11 +244,11 @@ const createTask = async (req, res, next) => {
 const updateTask = async (req, res, next) => {
   try {
     const { projectId, taskId } = req.params;
-    const { project, team, orgMembership, memberIds, isWorkspaceAdmin } = await loadAuthz(
+    const { project, team, memberIds, isWorkspaceAdmin } = await loadAuthz(
       projectId,
       req.user
     );
-    if (!can(req.user, "move_task", { project, team, orgMembership })) {
+    if (!can(req.user, "move_task", { project, team })) {
       const error = new Error("Your role cannot modify tasks.");
       error.statusCode = 403;
       return next(error);
@@ -373,18 +375,6 @@ const updateTask = async (req, res, next) => {
     }
 
     if (movingToReview) {
-      if (req.body.requireExplainDiff || Array.isArray(req.body.explainQuestions)) {
-        const answered = (updates.explainQuestions || currentTask.explainQuestions || []).filter(
-          (q) => typeof q?.answer === "string" && q.answer.trim().length >= 10
-        );
-        if (answered.length < 2) {
-          const error = new Error(
-            "Answer at least 2 'Explain your diff' questions (10+ characters each) before submitting."
-          );
-          error.statusCode = 400;
-          return next(error);
-        }
-      }
       updates.submittedAt = new Date();
       updates.submittedBy = req.user._id;
       const targetFilePath = updates.linkedFile !== undefined ? updates.linkedFile : currentTask.linkedFile;
@@ -434,30 +424,32 @@ const updateTask = async (req, res, next) => {
       return next(error);
     }
 
-    let mintedProof = null;
-    if (wantsDone) {
+    if (movingToDone) {
       const shouldAwardPoints =
         updates.awardPoints !== undefined ? Boolean(updates.awardPoints) : currentTask.awardPoints !== false;
       const recipientId = updated.assignee?._id || updated.submittedBy?._id || updated.createdBy?._id;
-      if (recipientId && String(recipientId) !== String(req.user._id)) {
-        const minted = await mintTaskProofReceipt({
-          task: updated,
-          project,
-          reviewer: req.user,
-          contributorId: recipientId,
-          testResult: updates.testResult || updated.testResult,
-          awardPoints: shouldAwardPoints,
-        });
-        mintedProof = minted.receipt;
-        if (minted.created && minted.receipt?.reciprocalFlagged) {
-          emitToAdmin(req, "reports", {
-            action: "reciprocal-proof-flagged",
-            receiptId: minted.receipt._id,
-          });
-        }
+      const awardedPts =
+        shouldAwardPoints && recipientId && String(recipientId) !== String(req.user._id)
+          ? DIFFICULTY_POINTS[updated.difficulty] || 20
+          : 0;
+
+      if (awardedPts > 0) {
+        await User.updateOne({ _id: recipientId }, { $inc: { reputation: awardedPts } });
       }
 
-      if (movingToDone && recipientId && String(recipientId) !== String(req.user._id)) {
+      if (recipientId) {
+        await ActivityEvent.create({
+          project: projectId,
+          user: recipientId,
+          type: "TASK_MOVED",
+          summary:
+            awardedPts > 0
+              ? `Approved "${updated.title}" (+${awardedPts} pts)`
+              : `Approved "${updated.title}"`,
+        });
+      }
+
+      if (recipientId && String(recipientId) !== String(req.user._id)) {
         await createAndEmitNotifications(req, [recipientId], {
           projectId,
           type: "TASK_REVIEW",
@@ -489,7 +481,7 @@ const updateTask = async (req, res, next) => {
     }
 
     notifyTeam(req, memberIds, "tasks", projectId, { action: "updated", task: updated });
-    res.json({ success: true, task: updated, ...(mintedProof ? { proofReceipt: mintedProof } : {}) });
+    res.json({ success: true, task: updated });
   } catch (error) {
     next(error);
   }
@@ -498,7 +490,7 @@ const updateTask = async (req, res, next) => {
 const deleteTask = async (req, res, next) => {
   try {
     const { projectId, taskId } = req.params;
-    const { project, team, orgMembership, memberIds, isWorkspaceAdmin } = await loadAuthz(
+    const { project, team, memberIds, isWorkspaceAdmin } = await loadAuthz(
       projectId,
       req.user
     );
@@ -510,7 +502,7 @@ const deleteTask = async (req, res, next) => {
     }
 
     const isAuthor = String(task.createdBy) === String(req.user._id);
-    if (!isWorkspaceAdmin && !isAuthor && !can(req.user, "manage_members", { project, team, orgMembership })) {
+    if (!isWorkspaceAdmin && !isAuthor && !can(req.user, "manage_members", { project, team })) {
       const error = new Error("Only the Project Lead / Admin or task creator can delete this task.");
       error.statusCode = 403;
       return next(error);
@@ -561,8 +553,8 @@ const getFileById = async (req, res, next) => {
 const createFile = async (req, res, next) => {
   try {
     const { projectId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role is read-only and cannot create files.");
       error.statusCode = 403;
       return next(error);
@@ -607,8 +599,8 @@ const createFile = async (req, res, next) => {
 const renameFile = async (req, res, next) => {
   try {
     const { projectId, fileId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot rename files.");
       error.statusCode = 403;
       return next(error);
@@ -649,8 +641,8 @@ const renameFile = async (req, res, next) => {
 const deleteFile = async (req, res, next) => {
   try {
     const { projectId, fileId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot delete files.");
       error.statusCode = 403;
       return next(error);
@@ -681,8 +673,8 @@ const deleteFile = async (req, res, next) => {
 const saveFileContent = async (req, res, next) => {
   try {
     const { projectId, fileId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot edit project files.");
       error.statusCode = 403;
       return next(error);
@@ -718,14 +710,13 @@ const saveFileContent = async (req, res, next) => {
       });
     }
 
-    await enqueueOutbox("CODE_EDIT", {
-      userId: req.user._id,
-      projectId,
-      organizationId: project.organization || null,
+    await ActivityEvent.create({
+      user: req.user._id,
+      project: projectId,
+      type: "CODE_EDIT",
       filePath: file.path,
       summary: saveSnapshot ? `Saved snapshot on ${file.path}` : `Updated ${file.path}`,
     });
-    setImmediate(() => processOutboxBatch().catch(() => {}));
 
     const snapshots = await FileSnapshot.find({ file: file._id, project: projectId })
       .sort({ createdAt: -1 })
@@ -741,8 +732,8 @@ const saveFileContent = async (req, res, next) => {
 const restoreFileSnapshot = async (req, res, next) => {
   try {
     const { projectId, fileId, snapshotId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot restore snapshots.");
       error.statusCode = 403;
       return next(error);
@@ -786,11 +777,11 @@ const restoreFileSnapshot = async (req, res, next) => {
 const addInlineComment = async (req, res, next) => {
   try {
     const { projectId, fileId } = req.params;
-    const { project, team, orgMembership, memberIds, isWorkspaceAdmin } = await loadAuthz(
+    const { project, team, memberIds, isWorkspaceAdmin } = await loadAuthz(
       projectId,
       req.user
     );
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot post inline code reviews.");
       error.statusCode = 403;
       return next(error);
@@ -827,14 +818,13 @@ const addInlineComment = async (req, res, next) => {
 
     const savedComment = file.comments[file.comments.length - 1];
 
-    await enqueueOutbox("REVIEW_COMMENT", {
-      userId: req.user._id,
-      projectId,
-      organizationId: project.organization || null,
+    await ActivityEvent.create({
+      user: req.user._id,
+      project: projectId,
+      type: "REVIEW_COMMENT",
       filePath: file.path,
       summary: `Reviewed ${file.path}:${line} (${severity})`,
     });
-    setImmediate(() => processOutboxBatch().catch(() => {}));
 
     const otherMembers = memberIds.filter((id) => String(id) !== String(req.user._id));
     await createAndEmitNotifications(req, otherMembers, {
@@ -863,8 +853,8 @@ const addInlineComment = async (req, res, next) => {
 const resolveInlineComment = async (req, res, next) => {
   try {
     const { projectId, fileId, commentId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "edit_code", { project, team, orgMembership })) {
+    const { project, team, memberIds } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "edit_code", { project, team })) {
       const error = new Error("Your role cannot resolve inline review comments.");
       error.statusCode = 403;
       return next(error);
@@ -895,114 +885,23 @@ const resolveInlineComment = async (req, res, next) => {
   }
 };
 
-// ─── GITHUB REPO LINK & COMMIT SYNC (4s TIMEOUT GUARD) ───────────────────────
-
-const syncGithubCommits = async (req, res, next) => {
-  try {
-    const { projectId } = req.params;
-    const { project, team, orgMembership, memberIds, isWorkspaceAdmin } = await loadAuthz(
-      projectId,
-      req.user
-    );
-    if (!isWorkspaceAdmin && !can(req.user, "edit_project", { project, team, orgMembership })) {
-      const error = new Error("Only the Project Lead / Admin can link and sync a GitHub repo.");
-      error.statusCode = 403;
-      return next(error);
-    }
-
-    const rawUrl = String(req.body?.repoUrl || project.githubRepoUrl || "").trim();
-    const match = rawUrl.match(/^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git|\/)?$/i);
-    if (!match) {
-      const error = new Error("Enter a valid public GitHub repository URL (e.g. https://github.com/owner/repo).");
-      error.statusCode = 400;
-      return next(error);
-    }
-
-    const owner = match[1];
-    const repo = match[2];
-    const normalizedUrl = `https://github.com/${owner}/${repo}`;
-
-    await Project.updateOne({ _id: projectId }, { $set: { githubRepoUrl: normalizedUrl } });
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
-    let commits = [];
-
-    try {
-      const ghRes = await fetch(
-        `https://api.github.com/repos/${owner}/${repo}/commits?per_page=8`,
-        {
-          signal: controller.signal,
-          headers: { "User-Agent": "Forge-Student-Collab", Accept: "application/vnd.github+json" },
-        }
-      );
-      if (!ghRes.ok) {
-        const err = new Error(`GitHub returned HTTP ${ghRes.status}. Ensure the repository is public.`);
-        err.statusCode = 502;
-        return next(err);
-      }
-      const data = await ghRes.json();
-      commits = Array.isArray(data)
-        ? data.map((c) => ({
-            sha: c.sha?.slice(0, 7),
-            message: c.commit?.message?.split("\n")[0] || "Commit",
-            author: c.commit?.author?.name || c.author?.login || "Contributor",
-            date: c.commit?.author?.date,
-            url: c.html_url,
-          }))
-        : [];
-    } catch (fetchErr) {
-      const err = new Error(
-        fetchErr.name === "AbortError"
-          ? "GitHub API timed out after 4s (circuit protection)."
-          : "Could not reach GitHub API (offline or blocked)."
-      );
-      err.statusCode = 503;
-      return next(err);
-    } finally {
-      clearTimeout(timer);
-    }
-
-    for (const c of commits.slice(0, 5)) {
-      const summary = `[GitHub ${c.sha}] ${c.author}: ${c.message}`.slice(0, 180);
-      const exists = await ActivityEvent.findOne({ project: projectId, type: "GITHUB_COMMIT", summary });
-      if (!exists) {
-        await ActivityEvent.create({
-          project: projectId,
-          organization: project.organization || null,
-          user: req.user._id,
-          type: "GITHUB_COMMIT",
-          filePath: normalizedUrl,
-          summary,
-        });
-      }
-    }
-
-    notifyTeam(req, memberIds, "projects", projectId, { action: "github-synced" });
-    res.json({ success: true, githubRepoUrl: normalizedUrl, commits });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// ─── ADMIN ANALYZER, BUS FACTOR, INACTIVITY & STANDUP DIGEST ─────────────────
+// ─── PROJECT WORKSPACE ANALYTICS & TEAM HEALTH ───────────────────────────────
 
 const getProjectAnalyzer = async (req, res, next) => {
   try {
     const { projectId } = req.params;
-    const { project, team, orgMembership, isWorkspaceAdmin } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "view_analytics", { project, team, orgMembership })) {
+    const { project, team, isWorkspaceAdmin } = await loadAuthz(projectId, req.user);
+    if (!can(req.user, "view_analytics", { project, team })) {
       const error = new Error("Not authorized to inspect project analytics.");
       error.statusCode = 403;
       return next(error);
     }
 
-    const [activities, scores, tasks, populatedTeam] = await Promise.all([
+    const [activities, tasks, populatedTeam] = await Promise.all([
       ActivityEvent.find({ project: projectId })
         .populate("user", "name college")
         .sort({ createdAt: -1 })
         .limit(120),
-      ScoreEvent.find({ project: projectId }).populate("user", "name"),
       Task.find({ project: projectId }),
       team ? team.populate("members.user", "name college reputation") : Promise.resolve(null),
     ]);
@@ -1014,7 +913,6 @@ const getProjectAnalyzer = async (req, res, next) => {
     const memberStats = members.map((m) => {
       const uid = String(m.user?._id || m.user);
       const userActs = activities.filter((a) => String(a.user?._id || a.user) === uid);
-      const userScores = scores.filter((s) => String(s.user?._id || s.user) === uid);
       const codeEdits = userActs.filter((a) => a.type === "CODE_EDIT").length;
       const reviews = userActs.filter((a) => a.type === "REVIEW_COMMENT").length;
       const tasksAssigned = tasks.filter((t) => String(t.assignee) === uid).length;
@@ -1024,15 +922,13 @@ const getProjectAnalyzer = async (req, res, next) => {
       const tasksDone = tasks.filter(
         (t) => t.column === "DONE" && String(t.assignee) === uid
       ).length;
-      const points = userScores.reduce((sum, s) => sum + s.points, 0);
+      const points = Number(m.user?.reputation) || 0;
       const lastActive = userActs[0]?.createdAt || m.joinedAt;
 
       return {
         userId: uid,
         name: m.user?.name || "Member",
         role: m.role,
-        membershipStatus: m.membershipStatus || "ACTIVE",
-        trialEndsAt: m.trialEndsAt || null,
         totalEvents: userActs.length,
         codeEdits,
         reviews,
@@ -1066,17 +962,6 @@ const getProjectAnalyzer = async (req, res, next) => {
           message: `Inactivity alert: ${m.name} has no recorded contributions in the last 7 days.`,
         });
       }
-      if (
-        m.membershipStatus === "TRIAL" &&
-        m.trialEndsAt &&
-        new Date(m.trialEndsAt).getTime() <= Date.now()
-      ) {
-        alerts.push({
-          type: "TRIAL_DUE",
-          severity: "medium",
-          message: `7-day trial ended for ${m.name}. Confirm, extend, or remove from team.`,
-        });
-      }
     }
 
     const doneTasks = tasks.filter((t) => t.column === "DONE").length;
@@ -1106,7 +991,6 @@ const getProjectAnalyzer = async (req, res, next) => {
       isWorkspaceAdmin,
       analyzer: {
         projectTitle: project.title,
-        githubRepoUrl: project.githubRepoUrl || "",
         teamHealthScore,
         totalTasks: tasks.length,
         doneTasks,
@@ -1134,131 +1018,6 @@ const getFileYjsState = async (req, res, next) => {
   }
 };
 
-function buildExplainDiffPrompts(task, filePath, codeText) {
-  const symbols = Array.from(
-    new Set(
-      String(codeText || "")
-        .match(/\b(?:function|class|const|def|void|int)\s+([A-Za-z_][A-Za-z0-9_]{2,32})/g)
-        ?.map((s) => s.split(/\s+/).pop()) || []
-    )
-  ).slice(0, 3);
-
-  const targetRef = filePath || task.prLink?.url || task.title;
-  const symbolPhrase = symbols.length > 0 ? ` (${symbols.join(", ")})` : "";
-  return [
-    {
-      prompt: `What core invariant or behavior does your change in ${targetRef}${symbolPhrase} enforce?`,
-      answer: "",
-    },
-    {
-      prompt: `Which edge case, error condition, or failure mode could break "${task.title}", and how did you guard against it?`,
-      answer: "",
-    },
-    {
-      prompt: `What alternative approach did you consider before this diff, and how did you verify correctness?`,
-      answer: "",
-    },
-  ];
-}
-
-const getExplainDiffQuestions = async (req, res, next) => {
-  try {
-    const { projectId, taskId } = req.params;
-    await loadAuthz(projectId, req.user);
-    const task = await Task.findOne({ _id: taskId, project: projectId });
-    if (!task) {
-      const error = new Error("Task not found.");
-      error.statusCode = 404;
-      return next(error);
-    }
-
-    if (!Array.isArray(task.explainQuestions) || task.explainQuestions.length < 2) {
-      let codeText = "";
-      if (task.linkedFile) {
-        const node = await FileNode.findOne({ project: projectId, path: task.linkedFile }).select("content");
-        codeText = node?.content || "";
-      }
-      task.explainQuestions = buildExplainDiffPrompts(task, task.linkedFile, codeText);
-      await task.save();
-    }
-
-    res.json({ success: true, questions: task.explainQuestions });
-  } catch (error) {
-    next(error);
-  }
-};
-
-const linkPullRequestToTask = async (req, res, next) => {
-  try {
-    const { projectId, taskId } = req.params;
-    const { project, team, orgMembership, memberIds } = await loadAuthz(projectId, req.user);
-    if (!can(req.user, "submit_task", { project, team, orgMembership })) {
-      const error = new Error("Only project contributors or leads can link pull requests.");
-      error.statusCode = 403;
-      return next(error);
-    }
-
-    const parsed = parsePullRequestUrl(req.body?.prUrl);
-    if (!parsed) {
-      const error = new Error("Enter a valid GitHub PR URL (e.g. https://github.com/owner/repo/pull/42).");
-      error.statusCode = 400;
-      return next(error);
-    }
-
-    const task = await Task.findOne({ _id: taskId, project: projectId });
-    if (!task) {
-      const error = new Error("Task not found.");
-      error.statusCode = 404;
-      return next(error);
-    }
-
-    const remoteMeta = await fetchGithubPrAndChecks(parsed);
-    const authorLogin =
-      remoteMeta?.authorLogin ||
-      (typeof req.body?.authorLogin === "string" ? req.body.authorLogin.trim() : "");
-    const commitSha =
-      remoteMeta?.commitSha ||
-      (typeof req.body?.commitSha === "string" ? req.body.commitSha.trim() : "");
-    const prTitle =
-      remoteMeta?.title || (typeof req.body?.title === "string" ? req.body.title.trim() : "");
-
-    const contributorId = task.assignee || req.user._id;
-    const contributor = await User.findById(contributorId).select("githubLogin");
-    const verifiedAuthor = Boolean(
-      contributor?.githubLogin &&
-        authorLogin &&
-        contributor.githubLogin.toLowerCase() === authorLogin.toLowerCase()
-    );
-
-    task.prLink = {
-      owner: parsed.owner,
-      repo: parsed.repo,
-      prNumber: parsed.prNumber,
-      url: parsed.url,
-      title: prTitle,
-      commitSha,
-      authorLogin,
-      verifiedAuthor,
-      ciStatus: remoteMeta?.ciStatus || task.prLink?.ciStatus || "PENDING",
-    };
-
-    if (remoteMeta?.ciStatus) {
-      task.testResult = {
-        status: remoteMeta.ciStatus,
-        summary: `${remoteMeta.checkName || "GitHub Checks"}: ${remoteMeta.ciStatus}`,
-        ciRunUrl: remoteMeta.ciRunUrl || "",
-        checkName: remoteMeta.checkName || "",
-      };
-    }
-
-    await task.save();
-    notifyTeam(req, memberIds, "tasks", projectId, { action: "updated", task });
-    res.json({ success: true, task });
-  } catch (error) {
-    next(error);
-  }
-};
-
 module.exports = {
   getProjectTasks,
   createTask,
@@ -1274,8 +1033,5 @@ module.exports = {
   restoreFileSnapshot,
   addInlineComment,
   resolveInlineComment,
-  getExplainDiffQuestions,
-  linkPullRequestToTask,
-  syncGithubCommits,
   getProjectAnalyzer,
 };

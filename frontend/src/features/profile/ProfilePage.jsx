@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Award, Building2, Copy, KeyRound, Plus, Save, Share2, ShieldOff, Trophy, X } from 'lucide-react';
+import { KeyRound, Plus, Save, Trophy, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { authApi, proofApi, startupApi } from '../../shared/api/client';
-import { useMeQuery, useUserProofQuery } from '../../shared/api/queries';
+import { authApi } from '../../shared/api/client';
+import { useMeQuery } from '../../shared/api/queries';
 import { Badge, Button, FormInput, Skeleton, useToast } from '../../shared/ui';
-import { hasOrganizationMembership, isAdminOrLead } from '../../utils/auth';
 import { ensureRealtimeSocket } from '../../utils/realtime';
 import PasswordStrengthLive from '../auth/PasswordStrengthLive';
 import styles from './profile.module.css';
@@ -25,12 +24,9 @@ const COMMON_SKILLS = [
 ];
 
 export default function ProfilePage() {
-  const { user: currentUser, setUser } = useAuth();
+  const { setUser } = useAuth();
   const { pushToast } = useToast();
   const { data: meRes, isLoading } = useMeQuery();
-  const { data: proofRes } = useUserProofQuery(currentUser?._id, Boolean(currentUser?._id));
-  const [shareSlug, setShareSlug] = useState('');
-  const [sharingBusy, setSharingBusy] = useState(false);
 
   const [profile, setProfile] = useState({
     name: '',
@@ -39,8 +35,6 @@ export default function ProfilePage() {
     bio: '',
     skills: [],
     role: 'student',
-    organizations: [],
-    organizationName: '',
     reputation: 0,
     isLeadOrAdmin: false,
   });
@@ -55,9 +49,6 @@ export default function ProfilePage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
 
-  const [upgradeOrgName, setUpgradeOrgName] = useState('');
-  const [upgrading, setUpgrading] = useState(false);
-
   useEffect(() => {
     if (meRes?.success && meRes.user) {
       setProfile({
@@ -67,14 +58,9 @@ export default function ProfilePage() {
         bio: meRes.user.bio || '',
         skills: Array.isArray(meRes.user.skills) ? meRes.user.skills : [],
         role: meRes.user.role || 'student',
-        organizations: Array.isArray(meRes.user.organizations) ? meRes.user.organizations : [],
-        organizationName: meRes.user.organizationName || '',
         reputation: meRes.user.reputation || 0,
         isLeadOrAdmin: Boolean(meRes.isLeadOrAdmin ?? meRes.user.isLeadOrAdmin),
       });
-      if (meRes.user.proofProfileEnabled && meRes.user.proofProfileToken) {
-        setShareSlug(meRes.user.proofProfileToken);
-      }
     }
   }, [meRes]);
 
@@ -313,187 +299,25 @@ export default function ProfilePage() {
 
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>
-          <Award size={18} /> Verified Proof Profile &amp; Receipts ({proofRes?.receipts?.length || 0})
-        </h2>
-        <p className="field-hint">
-          Share a public verification link showing every Proof Receipt and its append-only ledger
-          entry. Revoke the link anytime to invalidate access immediately.
-        </p>
-        <div className={styles.pillRow}>
-          <Button
-            type="button"
-            size="sm"
-            loading={sharingBusy}
-            onClick={async () => {
-              try {
-                setSharingBusy(true);
-                const r = await proofApi.shareProfile(false);
-                if (r?.slug) {
-                  setShareSlug(r.slug);
-                  pushToast('Public Proof Profile link enabled.', 'success');
-                }
-              } catch (err) {
-                pushToast(err.message || 'Could not generate link.', 'error');
-              } finally {
-                setSharingBusy(false);
-              }
-            }}
-          >
-            <Share2 size={14} /> {shareSlug ? 'Active Share Link' : 'Enable Public Share Link'}
-          </Button>
-          {shareSlug && (
-            <>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={async () => {
-                  const url = `${window.location.origin}/verify/profile/${shareSlug}`;
-                  await navigator.clipboard.writeText(url).catch(() => {});
-                  pushToast('Share URL copied!', 'success');
-                }}
-              >
-                <Copy size={14} /> Copy /verify/profile/{shareSlug}
-              </Button>
-              <Button as={Link} to={`/verify/profile/${shareSlug}`} size="sm" variant="ghost">
-                Preview Public Page
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="danger"
-                loading={sharingBusy}
-                onClick={async () => {
-                  try {
-                    setSharingBusy(true);
-                    await proofApi.revokeProfile();
-                    setShareSlug('');
-                    pushToast('Public proof profile link revoked.', 'info');
-                  } finally {
-                    setSharingBusy(false);
-                  }
-                }}
-              >
-                <ShieldOff size={14} /> Revoke Link
-              </Button>
-            </>
-          )}
-        </div>
-
-        {proofRes?.receipts?.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginTop: '0.5rem' }}>
-            {proofRes.receipts.slice(0, 6).map((rc) => (
-              <div
-                key={rc._id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.55rem 0.75rem',
-                  border: '1px solid var(--border-subtle)',
-                  borderRadius: 'var(--radius-md)',
-                  background: 'var(--bg-subtle)',
-                  gap: '0.5rem',
-                }}
-              >
-                <div>
-                  <strong>{rc.taskTitle}</strong>
-                  <div className="field-hint">
-                    {rc.receiptCode} · {rc.proofLevel} · {rc.netPoints} pts
-                  </div>
-                </div>
-                <Button as={Link} to={`/proof/${rc._id}`} size="sm" variant="secondary">
-                  View Receipt
-                </Button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>
-          <Building2 size={18} />{' '}
-          {profile.role === 'admin' ? 'Platform Admin Status' : 'Memberships & Organizations'}
+          <Trophy size={18} /> Account &amp; Reputation
         </h2>
         <div className={styles.pillRow}>
           <Badge variant={profile.role === 'admin' ? 'danger' : 'default'}>
             {profile.role === 'admin'
-              ? 'PLATFORM ADMIN (ROOT)'
-              : hasOrganizationMembership(profile)
-              ? `ORG · ${profile.organizationName || profile.organizations?.[0]?.name}`
-              : 'UNIFIED FORGE MEMBER'}
+              ? 'PLATFORM ADMIN'
+              : profile.isLeadOrAdmin
+              ? 'PROJECT LEAD & MEMBER'
+              : 'FORGE MEMBER'}
           </Badge>
-          {profile.organizations?.map((org) => (
-            <Badge key={org._id} variant="neutral">
-              {org.name} ({org.role})
-            </Badge>
-          ))}
-          {isAdminOrLead(profile) && typeof profile.reputation === 'number' && (
-            <Badge variant="accent">
-              <Trophy size={12} /> Reputation: {profile.reputation} pts
-            </Badge>
-          )}
+          <Badge variant="accent">
+            <Trophy size={12} /> Reputation: {profile.reputation} pts
+          </Badge>
         </div>
 
-        {profile.role === 'admin' ? (
+        {profile.role === 'admin' && (
           <div>
             <Button as={Link} to="/app/admin" size="sm">
               Open Admin Console
-            </Button>
-          </div>
-        ) : !hasOrganizationMembership(profile) ? (
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (upgradeOrgName.trim().length < 2) {
-                return pushToast('Organization name must be at least 2 characters.', 'error');
-              }
-              try {
-                setUpgrading(true);
-                const res = await startupApi.createOrganization(upgradeOrgName.trim());
-                if (res.success && res.organization) {
-                  const meRefresh = await authApi.me().catch(() => null);
-                  if (meRefresh?.success && meRefresh.user) {
-                    localStorage.setItem('forgeUser', JSON.stringify(meRefresh.user));
-                    setUser(meRefresh.user);
-                    window.dispatchEvent(new Event('forge-auth-changed'));
-                    setProfile((p) => ({
-                      ...p,
-                      organizations: meRefresh.user.organizations || [],
-                      organizationName: res.organization.name,
-                      isLeadOrAdmin: true,
-                    }));
-                  }
-                  setUpgradeOrgName('');
-                  pushToast(`Organization "${res.organization.name}" created!`, 'success');
-                }
-              } catch (err) {
-                pushToast(err.message || 'Could not create organization.', 'error');
-              } finally {
-                setUpgrading(false);
-              }
-            }}
-            className={styles.formStack}
-          >
-            <FormInput
-              label="Create an Organization (Optional — add team roles, departments & hiring gates)"
-              id="upgrade-org"
-              placeholder="e.g. Horizon AI Labs"
-              value={upgradeOrgName}
-              onChange={(e) => setUpgradeOrgName(e.target.value)}
-              required
-            />
-            <div>
-              <Button type="submit" loading={upgrading}>
-                <Building2 size={14} /> Create Organization
-              </Button>
-            </div>
-          </form>
-        ) : (
-          <div>
-            <Button as={Link} to="/app/startup" size="sm">
-              Open Organization Console
             </Button>
           </div>
         )}

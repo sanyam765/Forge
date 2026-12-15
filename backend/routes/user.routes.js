@@ -1,7 +1,6 @@
 const express = require("express");
 const router = express.Router();
 const { authMiddleware } = require("../middleware/auth.middleware");
-const { sensitiveResetLimiter, sensitiveWriteLimiter } = require("../middleware/rateLimit.middleware");
 const { validateObjectIdParams, validateBody } = require("../middleware/validate.middleware");
 const {
   getMyProfile,
@@ -32,8 +31,8 @@ const changePasswordSchema = validateBody(
 );
 
 router.get("/me", authMiddleware, getMyProfile);
-router.put("/me", authMiddleware, sensitiveWriteLimiter, updateProfileSchema, updateMyProfile);
-router.put("/me/password", authMiddleware, sensitiveResetLimiter, changePasswordSchema, changeMyPassword);
+router.put("/me", authMiddleware, updateProfileSchema, updateMyProfile);
+router.put("/me/password", authMiddleware, changePasswordSchema, changeMyPassword);
 router.get("/me/notifications", authMiddleware, getMyNotifications);
 router.put("/me/notifications/read-all", authMiddleware, markAllNotificationsRead);
 router.put(

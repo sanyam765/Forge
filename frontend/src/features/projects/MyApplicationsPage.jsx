@@ -16,26 +16,6 @@ export default function MyApplicationsPage() {
   const { data: res, isLoading, error } = useMyApplicationsQuery(Boolean(user?._id));
   const applications = res?.applications || [];
   const [withdrawingId, setWithdrawingId] = useState(null);
-  const [trialBusyId, setTrialBusyId] = useState(null);
-
-  const handleRespondTrial = async (appId, accept) => {
-    try {
-      setTrialBusyId(appId);
-      const out = await applicationsApi.respondTrial(appId, accept);
-      if (out.success) {
-        pushToast(
-          accept ? 'Trial terms accepted — welcome to the team!' : 'Trial offer declined.',
-          accept ? 'success' : 'info'
-        );
-        queryClient.invalidateQueries({ queryKey: queryKeys.myApplications });
-        queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
-      }
-    } catch (err) {
-      pushToast(err.message || 'Could not respond to trial offer.', 'error');
-    } finally {
-      setTrialBusyId(null);
-    }
-  };
 
   const handleWithdraw = async (appId) => {
     if (!window.confirm('Withdraw this application?')) return;
@@ -116,19 +96,6 @@ export default function MyApplicationsPage() {
                     )}
                   </h2>
                   {app.message && <p className={styles.proseBody}>&ldquo;{app.message}&rdquo;</p>}
-                  {Array.isArray(app.failedReasons) && app.failedReasons.length > 0 && (
-                    <div className="banner-notice is-error" style={{ marginTop: '0.5rem' }}>
-                      <strong>Unmet gate checks:</strong> {app.failedReasons.join(' · ')}
-                    </div>
-                  )}
-                  {app.trialTerms?.scope && (
-                    <p className="field-hint" style={{ marginTop: '0.35rem' }}>
-                      Trial Terms: <strong>{app.trialTerms.durationDays || 7} days</strong> ·{' '}
-                      <strong>{app.trialTerms.compensationType || 'UNPAID'}</strong>
-                      {app.trialTerms.compensationAmount ? ` (${app.trialTerms.compensationAmount})` : ''} —{' '}
-                      {app.trialTerms.scope}
-                    </p>
-                  )}
                 </div>
 
                 <div className={styles.recordSide}>
@@ -137,25 +104,6 @@ export default function MyApplicationsPage() {
                     Applied {new Date(app.createdAt).toLocaleDateString()}
                   </span>
                   <div className={styles.recordActions}>
-                    {app.status === 'trial_offered' && (
-                      <>
-                        <Button
-                          size="sm"
-                          loading={trialBusyId === app._id}
-                          onClick={() => handleRespondTrial(app._id, true)}
-                        >
-                          Accept Trial Terms
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          loading={trialBusyId === app._id}
-                          onClick={() => handleRespondTrial(app._id, false)}
-                        >
-                          Decline
-                        </Button>
-                      </>
-                    )}
                     {app.status === 'accepted' && proj._id && (
                       <Button as={Link} to={`/projects/${proj._id}/board`} size="sm">
                         Open My Tasks

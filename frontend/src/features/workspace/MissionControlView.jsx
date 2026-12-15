@@ -5,16 +5,13 @@ import {
   Check,
   CheckCircle2,
   Eye,
-  GitBranch,
   Plus,
-  RefreshCw,
   RotateCcw,
-  UserCheck,
   UserMinus,
   Users,
 } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { teamsApi, workspaceApi } from '../../shared/api/client';
+import { teamsApi } from '../../shared/api/client';
 import { queryKeys } from '../../shared/api/queryKeys';
 import { Badge, Button, useToast } from '../../shared/ui';
 import styles from './workspace.module.css';
@@ -35,34 +32,11 @@ export default function MissionControlView({
 }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const [githubUrl, setGithubUrl] = useState(
-    () => project?.githubRepoUrl || analyzer?.githubRepoUrl || ''
-  );
-  const [githubCommits, setGithubCommits] = useState([]);
-  const [syncingGithub, setSyncingGithub] = useState(false);
   const [feedbackByTask, setFeedbackByTask] = useState({});
   const [awardPtsByTask, setAwardPtsByTask] = useState({});
 
   const pendingReviews = tasks.filter((t) => t.column === 'REVIEW');
   const liveWriterCount = Object.keys(liveWriters).length;
-
-  const handleGithubSync = async (e) => {
-    e.preventDefault();
-    if (!githubUrl.trim()) return;
-    try {
-      setSyncingGithub(true);
-      const res = await workspaceApi.syncGithub(projectId, githubUrl.trim());
-      if (res.success) {
-        setGithubCommits(res.commits || []);
-        pushToast(`Synced ${res.commits?.length || 0} commits from GitHub.`, 'success');
-        onRefreshAnalytics?.();
-      }
-    } catch (err) {
-      pushToast(err.message || 'Could not sync GitHub commits.', 'error');
-    } finally {
-      setSyncingGithub(false);
-    }
-  };
 
   return (
     <div className={styles.scrollPane}>
@@ -89,14 +63,14 @@ export default function MissionControlView({
           <strong>
             {teamMembers.length} / {project?.maxTeamSize || 10}
           </strong>
-          <small>{project?.organization ? 'Organization Project' : 'Project Team'}</small>
+          <small>Active Project Team</small>
         </div>
       </div>
 
       {analyzer?.alerts?.length > 0 && (
         <div className={styles.alertsBox}>
           <span className={styles.alertsHead}>
-            <AlertTriangle size={15} /> Bus-Factor, Inactivity &amp; Trial Alerts
+            <AlertTriangle size={15} /> Bus-Factor &amp; Inactivity Alerts
           </span>
           {analyzer.alerts.map((a, idx) => (
             <div key={idx} className={styles.alertRow}>
@@ -157,42 +131,6 @@ export default function MissionControlView({
                         <Eye size={13} /> Watch Live
                       </Button>
                     )}
-                    {!isSelfLead && m.membershipStatus === 'TRIAL' && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={async () => {
-                            try {
-                              await teamsApi.manageTrial(projectId, uid, 'confirm');
-                              pushToast(`Confirmed ${u.name} as permanent member.`, 'success');
-                              queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
-                              onRefreshAnalytics?.();
-                            } catch (err) {
-                              pushToast(err.message || 'Could not confirm member.', 'error');
-                            }
-                          }}
-                        >
-                          <UserCheck size={13} /> Confirm
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={async () => {
-                            try {
-                              await teamsApi.manageTrial(projectId, uid, 'extend');
-                              pushToast(`Extended ${u.name}'s trial by 7 days.`, 'info');
-                              queryClient.invalidateQueries({ queryKey: queryKeys.project(projectId) });
-                              onRefreshAnalytics?.();
-                            } catch (err) {
-                              pushToast(err.message || 'Could not extend trial.', 'error');
-                            }
-                          }}
-                        >
-                          +7d
-                        </Button>
-                      </>
-                    )}
                     {!isSelfLead && (
                       <Button
                         size="sm"
@@ -217,33 +155,6 @@ export default function MissionControlView({
                 </article>
               );
             })}
-          </div>
-
-          <div className={styles.subBox}>
-            <h3>
-              <GitBranch size={15} /> Link GitHub Repo &amp; Sync Commits
-            </h3>
-            <form onSubmit={handleGithubSync} className={styles.githubForm}>
-              <input
-                className="field-input"
-                style={{ flex: 1, minWidth: 200 }}
-                placeholder="https://github.com/owner/repo"
-                value={githubUrl}
-                onChange={(e) => setGithubUrl(e.target.value)}
-              />
-              <Button type="submit" size="sm" variant="secondary" loading={syncingGithub}>
-                <RefreshCw size={13} /> Sync Commits
-              </Button>
-            </form>
-            {githubCommits.length > 0 && (
-              <ul className={styles.commitList}>
-                {githubCommits.slice(0, 5).map((c) => (
-                  <li key={c.sha}>
-                    <code>{c.sha}</code> <strong>{c.author}</strong>: {c.message}
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </section>
 

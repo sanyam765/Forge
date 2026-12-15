@@ -6,14 +6,9 @@ const Report = require("../models/report.model");
 const Message = require("../models/message.model");
 const Task = require("../models/task.model");
 const FileNode = require("../models/fileNode.model");
-const { FileSnapshot } = require("../models/fileNode.model");
-const { OrgMembership } = require("../models/organization.model");
-const { ScoreEvent, ActivityEvent, Notification } = require("../models/ledger.model");
+const { FileSnapshot, YjsDocState } = require("../models/fileNode.model");
+const { ActivityEvent, Notification } = require("../models/ledger.model");
 const { emitPublic, emitToUsers, emitToAdmin, evictProject, evictUserSessions } = require("../utils/realtime");
-const {
-  tombstoneProofForDeletedUser,
-  tombstoneProofForDeletedProject,
-} = require("../services/proof.service");
 
 // GET /api/admin/stats
 const getAdminStats = async (req, res, next) => {
@@ -203,15 +198,13 @@ const deleteUserByAdmin = async (req, res, next) => {
       Task.deleteMany({ project: { $in: projectIds } }),
       FileNode.deleteMany({ project: { $in: projectIds } }),
       FileSnapshot.deleteMany({ project: { $in: projectIds } }),
-      tombstoneProofForDeletedUser(req.params.id),
-      ...projectIds.map((pid) => tombstoneProofForDeletedProject(pid)),
+      YjsDocState.deleteMany({ project: { $in: projectIds } }),
       ActivityEvent.deleteMany({
         $or: [{ user: req.params.id }, { project: { $in: projectIds } }],
       }),
       Notification.deleteMany({
         $or: [{ user: req.params.id }, { project: { $in: projectIds } }],
       }),
-      OrgMembership.deleteMany({ user: req.params.id }),
       Team.updateMany({}, { $pull: { members: { user: req.params.id } } }),
     ]);
 
@@ -248,7 +241,7 @@ const deleteProjectByAdmin = async (req, res, next) => {
       Task.deleteMany({ project: req.params.id }),
       FileNode.deleteMany({ project: req.params.id }),
       FileSnapshot.deleteMany({ project: req.params.id }),
-      tombstoneProofForDeletedProject(req.params.id),
+      YjsDocState.deleteMany({ project: req.params.id }),
       ActivityEvent.deleteMany({ project: req.params.id }),
       Notification.deleteMany({ project: req.params.id }),
     ]);

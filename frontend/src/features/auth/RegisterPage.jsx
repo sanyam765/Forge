@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, CheckCircle2, MailCheck } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { authApi } from '../../shared/api/client';
@@ -50,10 +50,6 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [registeredUser, setRegisteredUser] = useState(null);
-  const [verifyToken, setVerifyToken] = useState('');
-  const [verifyBusy, setVerifyBusy] = useState(false);
-  const [verifyMessage, setVerifyMessage] = useState('');
   const { signInSession } = useAuth();
   const navigate = useNavigate();
 
@@ -79,12 +75,11 @@ export default function RegisterPage() {
         college: values.college.trim(),
         password: values.password,
       });
-      if (result?.success !== true || !result.user?._id) {
+      if (result?.success !== true || !result.token || !result.user?._id) {
         throw new Error('Unexpected response from server.');
       }
-      if (result.token) signInSession(result.token, result.user);
-      setRegisteredUser(result.user);
-      setValues((prev) => ({ ...prev, password: '', confirmPassword: '' }));
+      signInSession(result.token, result.user);
+      navigate('/app/today', { replace: true });
     } catch (err) {
       setServerError(err.message || 'Could not create your account.');
     } finally {
@@ -105,12 +100,12 @@ export default function RegisterPage() {
             <i className="eyebrow-dot" /> ONE FORGE IDENTITY
           </span>
           <h1 className={styles.storyHeading}>
-            One account for every <em>team &amp; proof record.</em>
+            One account for every <em>project &amp; live team.</em>
           </h1>
           <div className={styles.storySteps}>
             <div className={styles.storyStep}>
               <i>01</i>
-              <span>Contribute to teams &amp; earn evidence-backed Proof History</span>
+              <span>Apply to open teams &amp; ship code inside live collaborative workspaces</span>
             </div>
             <div className={styles.storyStep}>
               <i>02</i>
@@ -118,7 +113,7 @@ export default function RegisterPage() {
             </div>
             <div className={styles.storyStep}>
               <i>03</i>
-              <span>Launch an Organization workspace when hiring with proof gates</span>
+              <span>Chat live with sequence-ordered messages &amp; typing indicators</span>
             </div>
           </div>
         </motion.div>
@@ -129,197 +124,89 @@ export default function RegisterPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.42, delay: 0.05 }}
         >
-          {registeredUser ? (
-            <div className={styles.formStack}>
-              <MailCheck size={36} style={{ color: 'var(--accent-primary)' }} />
-              <span className="eyebrow">VERIFY YOUR EMAIL</span>
-              <h2>Check your email, {registeredUser.name.split(' ')[0]}.</h2>
-              <p className="field-hint">
-                We sent a verification link &amp; token to <strong>{registeredUser.email}</strong>.
-                Click the link in your inbox or paste the token below to activate your account.
-              </p>
-              {serverError && (
-                <div className="banner-notice is-error" role="alert">
-                  {serverError}
-                </div>
-              )}
-              {verifyMessage && (
-                <div className="banner-notice is-success" role="status">
-                  {verifyMessage}
-                </div>
-              )}
-              <FormInput
-                label="Verification token"
-                id="verify-token"
-                name="verifyToken"
-                placeholder="Paste verification token"
-                value={verifyToken}
-                onChange={(e) => {
-                  setVerifyToken(e.target.value);
-                  setServerError('');
-                }}
-                required
-              />
-              <div className={styles.actionRow}>
-                <Button
-                  size="lg"
-                  loading={verifyBusy}
-                  onClick={async () => {
-                    if (!verifyToken.trim()) {
-                      setServerError('Paste your verification token first.');
-                      return;
-                    }
-                    setVerifyBusy(true);
-                    setServerError('');
-                    try {
-                      const verified = await authApi.verifyEmail(verifyToken.trim());
-                      if (verified?.token && verified?.user) {
-                        signInSession(verified.token, verified.user);
-                        navigate('/app/today', { replace: true });
-                      } else {
-                        setVerifyMessage('Email verified. Sign in from the Login page.');
-                      }
-                    } catch (err) {
-                      setServerError(err.message || 'Verification failed.');
-                    } finally {
-                      setVerifyBusy(false);
-                    }
-                  }}
-                >
-                  <CheckCircle2 size={16} /> Verify &amp; Enter Workspace
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={async () => {
-                    setServerError('');
-                    try {
-                      await authApi.resendVerification(registeredUser.email);
-                      setVerifyMessage('Verification email re-dispatched.');
-                    } catch (err) {
-                      setServerError(err.message || 'Could not resend verification email.');
-                    }
-                  }}
-                >
-                  Resend email
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={async () => {
-                    setServerError('');
-                    try {
-                      const box = await authApi.getDevOutbox(registeredUser.email);
-                      const latest = (box?.messages || []).find((m) => m.kind === 'verify-email');
-                      if (latest?.token) {
-                        setVerifyToken(latest.token);
-                        setVerifyMessage(
-                          latest.previewUrl
-                            ? `Loaded dev token (${latest.transportMode}).`
-                            : 'Loaded token from local dev outbox.'
-                        );
-                      } else {
-                        setServerError('No local outbox message found for this email yet.');
-                      }
-                    } catch (err) {
-                      setServerError(err.message || 'Dev outbox is disabled in this environment.');
-                    }
-                  }}
-                >
-                  Open Dev Mailbox
-                </Button>
-              </div>
-              <p className={styles.authFoot}>
-                Already verified? <Link to="/login">Go to Sign in</Link>
-              </p>
+          <div>
+            <span className="eyebrow">CREATE ACCOUNT</span>
+            <h2 style={{ marginTop: '0.45rem', fontSize: '1.65rem' }}>Join Forge</h2>
+          </div>
+
+          {serverError && (
+            <div className="banner-notice is-error" role="alert">
+              {serverError}
             </div>
-          ) : (
-            <>
-              <div>
-                <span className="eyebrow">CREATE ACCOUNT</span>
-                <h2 style={{ marginTop: '0.45rem', fontSize: '1.65rem' }}>Join Forge</h2>
-              </div>
-
-              {serverError && (
-                <div className="banner-notice is-error" role="alert">
-                  {serverError}
-                </div>
-              )}
-
-              <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
-                <FormInput
-                  label="Full name"
-                  id="reg-name"
-                  name="name"
-                  autoComplete="name"
-                  placeholder="Alex Morgan"
-                  value={values.name}
-                  onChange={update}
-                  error={errors.name}
-                  required
-                />
-                <FormInput
-                  label="Email address"
-                  id="reg-email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@example.com"
-                  value={values.email}
-                  onChange={update}
-                  error={errors.email}
-                  required
-                />
-                <FormInput
-                  label="College / Organization"
-                  id="reg-college"
-                  name="college"
-                  placeholder="Your school, lab, or company"
-                  value={values.college}
-                  onChange={update}
-                  error={errors.college}
-                  required
-                />
-                <FormInput
-                  label="Password"
-                  id="reg-password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Create a strong password"
-                  value={values.password}
-                  onChange={update}
-                  error={errors.password}
-                  required
-                />
-                <PasswordStrengthLive
-                  password={values.password}
-                  confirmPassword={values.confirmPassword}
-                  email={values.email.trim()}
-                />
-                <FormInput
-                  label="Confirm password"
-                  id="reg-confirm"
-                  name="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  placeholder="Enter password again"
-                  value={values.confirmPassword}
-                  onChange={update}
-                  error={errors.confirmPassword}
-                  required
-                />
-
-                <Button type="submit" size="lg" block loading={submitting}>
-                  {submitting ? 'Creating account...' : 'Create account'} <ArrowRight size={16} />
-                </Button>
-              </form>
-
-              <p className={styles.authFoot}>
-                Already on Forge? <Link to="/login">Sign in</Link>
-              </p>
-            </>
           )}
+
+          <form onSubmit={handleSubmit} className={styles.formStack} noValidate>
+            <FormInput
+              label="Full name"
+              id="reg-name"
+              name="name"
+              autoComplete="name"
+              placeholder="Alex Morgan"
+              value={values.name}
+              onChange={update}
+              error={errors.name}
+              required
+            />
+            <FormInput
+              label="Email address"
+              id="reg-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={values.email}
+              onChange={update}
+              error={errors.email}
+              required
+            />
+            <FormInput
+              label="College / Organization"
+              id="reg-college"
+              name="college"
+              placeholder="Your school, lab, or company"
+              value={values.college}
+              onChange={update}
+              error={errors.college}
+              required
+            />
+            <FormInput
+              label="Password"
+              id="reg-password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Create a strong password"
+              value={values.password}
+              onChange={update}
+              error={errors.password}
+              required
+            />
+            <PasswordStrengthLive
+              password={values.password}
+              confirmPassword={values.confirmPassword}
+              email={values.email.trim()}
+            />
+            <FormInput
+              label="Confirm password"
+              id="reg-confirm"
+              name="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Enter password again"
+              value={values.confirmPassword}
+              onChange={update}
+              error={errors.confirmPassword}
+              required
+            />
+
+            <Button type="submit" size="lg" block loading={submitting}>
+              {submitting ? 'Creating account...' : 'Create account'} <ArrowRight size={16} />
+            </Button>
+          </form>
+
+          <p className={styles.authFoot}>
+            Already on Forge? <Link to="/login">Sign in</Link>
+          </p>
         </motion.div>
       </div>
     </section>
