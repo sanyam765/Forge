@@ -224,11 +224,7 @@ export function AppShellLayout() {
             <span className={styles.userAvatar}>{initials}</span>
             <div className={styles.userMeta}>
               <strong>{user?.name || 'Builder'}</strong>
-              <small>
-                {hasOrg
-                  ? user?.organizationName || user?.email
-                  : user?.college || user?.email}
-              </small>
+              <small>{user?.college || user?.email}</small>
             </div>
           </Link>
           <button type="button" className={styles.signOutBtn} onClick={handleSignOut}>
